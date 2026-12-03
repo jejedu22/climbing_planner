@@ -23,6 +23,24 @@ COLUMNS = [
     ("clubs", "home_lon", "FLOAT"),
     ("clubs", "home_label", "VARCHAR(80)"),
     ("users", "pending", "BOOLEAN"),
+    ("sites", "address", "VARCHAR(200)"),
+    ("sites", "club_id", "INTEGER"),
+    ("sites", "is_public", "BOOLEAN"),
+    ("sites", "hidden", "BOOLEAN"),
+    ("sites", "merged_into", "INTEGER"),
+    ("sites", "locked", "VARCHAR(200)"),
+    ("sites", "created_by", "INTEGER"),
+]
+
+# Index des colonnes ajoutées (create_all ne crée pas les index d'une table existante)
+INDEXES = [
+    ("ix_sites_club_id", "sites", "club_id"),
+]
+
+# Valeur des colonnes ajoutées pour les lignes existantes (sinon NULL)
+DEFAULTS = [
+    ("sites", "is_public", "TRUE"),
+    ("sites", "hidden", "FALSE"),
 ]
 
 
@@ -34,6 +52,12 @@ def upgrade_schema(engine: Engine) -> None:
             if table in insp.get_table_names() and column not in {c["name"] for c in insp.get_columns(table)}:
                 conn.execute(text(f'ALTER TABLE {table} ADD COLUMN {column} {ddl}'))
                 added.append(f"{table}.{column}")
+        for name, table, column in INDEXES:
+            if table in insp.get_table_names():
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {name} ON {table} ({column})"))
+        for table, column, value in DEFAULTS:
+            if table in insp.get_table_names() and f"{table}.{column}" in added:
+                conn.execute(text(f"UPDATE {table} SET {column} = {value} WHERE {column} IS NULL"))
     if added:
         log.warning("Schéma mis à niveau : colonnes ajoutées %s", ", ".join(added))
     backfill_names(engine)

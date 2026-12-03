@@ -66,6 +66,15 @@ Sur la fiche d'une sortie, un administrateur du club crée un **lien de partage*
 - **Thème** : Automatique (suit le réglage de l'appareil), Clair ou Sombre, depuis le menu du compte, la page Club ou le bas de la page de connexion. Le choix est mémorisé sur l'appareil (cookie). La carte s'assombrit aussi en thème sombre.
 - Police Manrope (licence OFL) servie par l'application : aucun appel à un service de polices externe.
 
+## Gérer la liste des sites
+
+La liste vient d'OpenStreetMap ; elle se corrige et se complète dans l'application.
+- **Ajouter** (*Sites → Ajouter un site*, administrateurs) : falaise ou bloc absent d'OSM, salle d'escalade privée, gymnase, mur du club. Nom, type de lieu (naturel ou salle/SAE), pratiques, position sur une carte, adresse, roche, site web, description. Un administrateur de club choisit **à chaque ajout** : visible par son club seulement (son gymnase) ou par tous les clubs (salle ouverte au public). Un site privé est invisible des autres clubs partout (liste, carte, recherche, sorties, favoris).
+- **Corriger** : le super administrateur modifie tout site ; un administrateur de club, les sites ajoutés par son club. Sur un site OpenStreetMap, les champs corrigés (position, nom…) sont **verrouillés** : les imports suivants ne les écrasent plus, tout en complétant les autres champs. « Annuler les corrections » rend la main à OSM.
+- **Signaler une erreur** : sur un site commun, un administrateur de club décrit le problème ; le super administrateur le traite depuis *Qualité des sites → Signalements*.
+- **Rationaliser** (*Club → Qualité des sites*, super administrateur) : doublons probables (même nom à moins de 3 km, ou sites à moins de 100 m) à fusionner en un clic — sorties, favoris et signalements suivent le site conservé —, masquage en masse des sites sans nom (sauf ceux utilisés), liste des sites ajoutés par les clubs, sites masqués consultables et rétablissables. Un site masqué ou fusionné ne réapparaît pas à l'import suivant.
+- Les salles et gymnases sont proposés dans le choix du site d'une sortie ; la liste des sites les affiche en décochant « Extérieur seulement ».
+
 ## Sites favoris par club
 
 Chaque club garde sa propre liste de sites favoris, avec une **note** facultative visible de ses membres (parking, accès, difficulté…). Les administrateurs de club les gèrent (bouton ☆/★ dans la liste des sites ou sur la fiche d'un site) ; les membres les consultent sur la page **⭐ Favoris**. Un club ne voit jamais les favoris ni les notes d'un autre club. Les favoris apparaissent avec une ⭐ dans la liste et sur la carte, se filtrent (*Favoris du club*) et sont proposés en premier quand on choisit le site d'une sortie. Le super administrateur gère les favoris de n'importe quel club depuis la fiche d'un site ou la page Favoris. Limite : 500 favoris par club.

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Qualité des sites — Climbing Planner{% endblock %}
+{% block content %}
+<p><a href="/club">← Club</a></p>
+<div class="page-head"><h1>Qualité de la liste des sites</h1>
+  <div class="end"><a class="btn secondary" href="/admin/site-reports">Signalements ({{ reports }})</a><a class="btn" href="/sites/new">Ajouter un site</a></div></div>
+
+<div class="hub">
+  <a href="/sites?hidden=1&outdoor=0">Sites masqués<span>{{ hidden }} site(s) — doublons fusionnés, hors sujet…</span></a>
+  <a href="/admin/sites">Import OpenStreetMap<span>Lancer ou consulter les imports</span></a>
+</div>
+
+<h2>Sites sans nom ({{ unnamed }})</h2>
+<p class="muted">Souvent des points isolés d'OpenStreetMap, peu utiles pour organiser une sortie. Ceux utilisés par une sortie ou un favori sont conservés.</p>
+{% if unnamed %}<form method="post" action="/admin/sites/hide-unnamed" onsubmit="return confirm('Masquer les sites sans nom ? (réversible un par un)')">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Masquer les sites sans nom</button></form>{% endif %}
+
+<h2>Doublons probables ({{ pairs | length }})</h2>
+<p class="muted">Même nom à moins de 3 km, ou deux sites à moins de 100 m. Fusionner déplace sorties, favoris et signalements vers le site conservé, puis masque l'autre.</p>
+<div class="table-wrap"><table class="stack">
+  <tr class="head"><th>Site A</th><th>Site B</th><th>Distance</th><th>Fusionner</th></tr>
+  {% for d, a, b in pairs %}
+  <tr>
+    <td class="title"><a href="/sites/{{ a.id }}">{{ a.display_name }}</a> <span class="muted">#{{ a.id }}{{ ' · local' if a.is_local }}</span></td>
+    <td data-label="Site B"><a href="/sites/{{ b.id }}">{{ b.display_name }}</a> <span class="muted">#{{ b.id }}{{ ' · local' if b.is_local }}</span></td>
+    <td data-label="Distance">{{ d }} m</td>
+    <td><div class="actions">
+      <form method="post" action="/sites/{{ b.id }}/merge"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="target" value="{{ a.id }}"><input type="hidden" name="next" value="/admin/sites/quality"><button class="secondary small">Garder A</button></form>
+      <form method="post" action="/sites/{{ a.id }}/merge"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="target" value="{{ b.id }}"><input type="hidden" name="next" value="/admin/sites/quality"><button class="secondary small">Garder B</button></form>
+    </div></td>
+  </tr>
+  {% else %}<tr><td colspan="4" class="muted">Aucun doublon probable.</td></tr>{% endfor %}
+</table></div>
+
+<h2>Sites ajoutés par les clubs ({{ club_sites | length }})</h2>
+<div class="table-wrap"><table class="stack">
+  <tr class="head"><th>Site</th><th>Club</th><th>Visibilité</th></tr>
+  {% for s in club_sites %}
+  <tr><td class="title"><a href="/sites/{{ s.id }}">{{ s.display_name }}</a></td><td data-label="Club">{{ clubs.get(s.club_id, '—') }}</td>
+    <td data-label="Visibilité">{{ 'Tous les clubs' if s.is_public is not false else 'Club seulement' }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">Aucun.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

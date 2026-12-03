@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifier' if site else 'Ajouter' }} un site — Climbing Planner{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">{% endblock %}
+{% block content %}
+{% set f = form or {} %}
+<p><a href="{{ '/sites/' ~ site.id if site else '/sites' }}">← {{ site.display_name if site else 'Sites' }}</a></p>
+<div class="page-head"><h1>{{ 'Modifier le site' if site else 'Ajouter un site' }}</h1></div>
+{% if not site %}<p class="muted">Falaise ou bloc absent d'OpenStreetMap, salle d'escalade privée, gymnase, mur du club… Placez-le sur la carte.</p>{% endif %}
+{% if site and not site.is_local %}<p class="muted">Site issu d'OpenStreetMap : les champs que vous modifiez ne seront plus écrasés par les imports suivants.</p>{% endif %}
+<form method="post" action="{{ '/sites/' ~ site.id ~ '/edit' if site else '/sites/new' }}" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Nom <input name="name" required maxlength="120" value="{{ f.name or '' }}"></label>
+  <fieldset class="plain">
+    <legend>Type de lieu</legend>
+    <label class="inline"><input type="radio" name="place" value="outdoor" {{ 'checked' if f.place == 'outdoor' }}> Site naturel (falaise, bloc)</label>
+    <label class="inline"><input type="radio" name="place" value="indoor" {{ 'checked' if f.place == 'indoor' }}> Salle, gymnase, mur (SAE)</label>
+  </fieldset>
+  <fieldset class="plain">
+    <legend>Pratiques</legend>
+    {% for code, label in type_labels.items() %}<label class="inline"><input type="checkbox" name="types" value="{{ code }}" {{ 'checked' if code in (f.types or []) }}> {{ label }}</label>{% endfor %}
+  </fieldset>
+  <div id="location-map" style="height: 340px; border-radius: 12px; border: 1px solid var(--line); margin-top: .8rem"></div>
+  <p id="location-status" class="muted" role="status">Cliquez sur la carte ou déplacez le repère pour placer le site.</p>
+  <div class="actions"><button type="button" id="use-position" class="secondary small">Utiliser ma position</button></div>
+  <div class="two-cols">
+    <label>Latitude <input id="lat" name="lat" inputmode="decimal" required value="{{ f.lat if f.lat is not none else '' }}"></label>
+    <label>Longitude <input id="lon" name="lon" inputmode="decimal" required value="{{ f.lon if f.lon is not none else '' }}"></label>
+  </div>
+  <label>Adresse <small class="muted">(utile pour une salle ou un gymnase)</small> <input name="address" maxlength="200" value="{{ f.address or '' }}"></label>
+  <div class="two-cols">
+    <label>Roche <small class="muted">(facultatif)</small> <input name="rock" maxlength="60" value="{{ f.rock or '' }}"></label>
+    <label>Site web <small class="muted">(facultatif)</small> <input name="website" type="url" maxlength="500" value="{{ f.website or '' }}" placeholder="https://"></label>
+  </div>
+  <label>Description <small class="muted">(accès, horaires, tarifs…)</small> <textarea name="description" maxlength="2000" rows="4">{{ f.description or '' }}</textarea></label>
+  {% if not user.is_super and (not site or site.club_id) %}
+  <fieldset class="plain">
+    <legend>Visible par</legend>
+    <label class="inline"><input type="radio" name="visibility" value="club" {{ 'checked' if f.visibility != 'public' }}> Mon club seulement (gymnase, mur du club…)</label>
+    <label class="inline"><input type="radio" name="visibility" value="public" {{ 'checked' if f.visibility == 'public' }}> Tous les clubs (salle ouverte au public, site naturel…)</label>
+  </fieldset>
+  {% elif user.is_super and site and site.club_id %}
+  <fieldset class="plain">
+    <legend>Visible par</legend>
+    <label class="inline"><input type="radio" name="visibility" value="club" {{ 'checked' if f.visibility != 'public' }}> Le club propriétaire seulement</label>
+    <label class="inline"><input type="radio" name="visibility" value="public" {{ 'checked' if f.visibility == 'public' }}> Tous les clubs</label>
+  </fieldset>
+  {% endif %}
+  <p><button>{{ 'Enregistrer' if site else 'Ajouter le site' }}</button></p>
+</form>
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/club-location.js"></script>
+{% endblock %}

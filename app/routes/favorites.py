@@ -1,7 +1,7 @@
 """Sites favoris par club : gérés par les administrateurs, consultables par les membres."""
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from ..audit import audit
@@ -55,7 +55,7 @@ def favorite_add(site_id: int, request: Request, club_id: str = Form(""), note: 
                  next: str = Form(""), user: User = Depends(admin_required), db: Session = Depends(get_db)):
     club = managed_club(user, db, club_id)
     site = db.get(Site, site_id)
-    if site is None:
+    if site is None or not site.usable_by_club(club.id):
         raise HTTPException(404)
     note = " ".join(note.split())
     dest = safe_next(next, f"/sites/{site.id}")
@@ -136,7 +136,7 @@ def map_view(db: Session, club: Club | None) -> dict:
     if club is None:
         return {"home": None, "fit": []}
     fav = db.execute(select(Site.lat, Site.lon).join(ClubFavorite, ClubFavorite.site_id == Site.id)
-                     .where(ClubFavorite.club_id == club.id)).all()
+                     .where(ClubFavorite.club_id == club.id, or_(Site.hidden.is_(False), Site.hidden.is_(None)))).all()
     home = {"lat": club.home_lat, "lon": club.home_lon, "label": club.home_label or club.name} if club.has_home else None
     points = [[round(la, 5), round(lo, 5)] for la, lo in fav]
     if home:

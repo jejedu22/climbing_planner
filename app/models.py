@@ -109,7 +109,7 @@ TYPE_LABELS = {
 
 
 class Site(Base):
-    """Site d'escalade importé depuis OpenStreetMap."""
+    """Site d'escalade : importé d'OpenStreetMap (osm_id « node/… ») ou ajouté à la main (« local/… »)."""
 
     __tablename__ = "sites"
     __table_args__ = (Index("ix_sites_lat_lon", "lat", "lon"),)
@@ -126,6 +126,33 @@ class Site(Base):
     website: Mapped[str | None] = mapped_column(String(500), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    address: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Site ajouté par un club : privé à ce club ou partagé avec tous (is_public)
+    club_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    is_public: Mapped[bool | None] = mapped_column(Boolean, default=True, nullable=True)
+    hidden: Mapped[bool | None] = mapped_column(Boolean, default=False, nullable=True)   # masqué (doublon, hors sujet…)
+    merged_into: Mapped[int | None] = mapped_column(Integer, nullable=True)            # doublon fusionné dans ce site
+    locked: Mapped[str | None] = mapped_column(String(200), nullable=True)   # champs corrigés à la main : l'import n'y touche plus
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    @property
+    def is_local(self) -> bool:
+        return self.osm_id.startswith("local/")
+
+    @property
+    def locked_fields(self) -> set[str]:
+        return {f for f in (self.locked or "").split(",") if f}
+
+    def visible_to(self, user) -> bool:
+        if user.is_super:
+            return True
+        if self.hidden:
+            return False
+        return self.is_public is not False or (self.club_id is not None and self.club_id == user.club_id)
+
+    def usable_by_club(self, club_id: int | None) -> bool:
+        """Utilisable pour une sortie ou un favori de ce club."""
+        return not self.hidden and (self.is_public is not False or (club_id is not None and self.club_id == club_id))
 
     @property
     def display_name(self) -> str:
@@ -405,3 +432,23 @@ class OutingGuest(Base):
     @property
     def name(self) -> str:
         return f"{self.first_name} {self.last_name}".strip()
+
+
+
+class SiteReport(Base):
+    """Erreur signalée sur un site par un administrateur de club, traitée par le super administrateur."""
+
+    __tablename__ = "site_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    site_id: Mapped[int] = mapped_column(ForeignKey("sites.id"), index=True)
+    club_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    message: Mapped[str] = mapped_column(String(1000))
+    suggested_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    suggested_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)   # open | closed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    site: Mapped[Site] = relationship()
