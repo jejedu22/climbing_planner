@@ -5,19 +5,53 @@
 {% block content %}
 <p><a href="/sites">← Sites</a></p>
 <h1>{{ site.display_name }}</h1>
+{% if site.hidden %}<div class="flash error">Site masqué{% if site.merged_into %} : fusionné dans <a href="/sites/{{ site.merged_into }}">le site n°{{ site.merged_into }}</a>{% endif %}.</div>{% endif %}
 <p>
   {% for t in site.type_labels %}<span class="tag">{{ t }}</span>{% endfor %}
   {% if not site.outdoor %}<span class="tag">Salle</span>{% endif %}
   {% if site.rock %}<span class="tag">Roche : {{ site.rock }}</span>{% endif %}
   {% if site.routes %}<span class="tag">{{ site.routes }} voies</span>{% endif %}
+  {% if owner %}<span class="tag">{{ 'Ajouté par ' ~ owner.name if site.is_public is not false else 'Site privé de ' ~ owner.name }}</span>{% endif %}
 </p>
+{% if site.address %}<p>📍 {{ site.address }}</p>{% endif %}
 {% if site.description %}<p>{{ site.description }}</p>{% endif %}
 <p>
   {% if site.website %}<a href="{{ site.website }}" rel="noopener noreferrer" target="_blank">Site web</a> ·{% endif %}
-  <a href="https://www.openstreetmap.org/{{ site.osm_id }}" rel="noopener noreferrer" target="_blank">Fiche OpenStreetMap</a> ·
+  {% if not site.is_local %}<a href="https://www.openstreetmap.org/{{ site.osm_id }}" rel="noopener noreferrer" target="_blank">Fiche OpenStreetMap</a> ·{% endif %}
   <a href="https://www.google.com/maps/dir/?api=1&destination={{ site.lat }},{{ site.lon }}" rel="noopener noreferrer" target="_blank">Itinéraire</a>
 </p>
 {% if user.is_admin %}<p><a class="btn" href="/outings/new?site={{ site.id }}">Organiser une sortie ici</a></p>{% endif %}
+
+{% if can_edit or user.is_admin %}
+<section class="card" aria-labelledby="site-admin">
+  <h3 id="site-admin">Gérer ce site</h3>
+  {% if can_edit %}
+    <div class="actions">
+      <a class="btn secondary small" href="/sites/{{ site.id }}/edit">Modifier (nom, position, type…)</a>
+      {% if not site.hidden %}<form method="post" action="/sites/{{ site.id }}/hide" onsubmit="return confirm('Masquer ce site ? Il n\'apparaîtra plus dans les listes.')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary small">Masquer</button></form>{% endif %}
+      {% if user.is_super and site.hidden %}<form method="post" action="/sites/{{ site.id }}/unhide"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary small">Rendre visible</button></form>{% endif %}
+      {% if user.is_super and site.locked %}<form method="post" action="/sites/{{ site.id }}/unlock" onsubmit="return confirm('Rétablir les données OpenStreetMap au prochain import ?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary small">Annuler les corrections</button></form>{% endif %}
+    </div>
+    {% if site.locked %}<p class="muted">Corrigé à la main : {{ site.locked.replace(',', ', ') }} (non écrasé par l'import).</p>{% endif %}
+    {% if user.is_super and not site.hidden %}
+    <form method="post" action="/sites/{{ site.id }}/merge" class="filters" style="margin-top: .8rem" onsubmit="return confirm('Fusionner ce site dans l\'autre ? Ses sorties et favoris y seront déplacés.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="inline">Doublon de… le site n° <input name="target" inputmode="numeric" style="width: 7rem" aria-label="Numéro du site à conserver"></label>
+      <button class="secondary small">Fusionner dedans</button>
+    </form>
+    {% endif %}
+    {% for r in reports %}<div class="flash error">Erreur signalée le {{ r.created_at.strftime('%d/%m/%Y') }} : {{ r.message }}</div>{% endfor %}
+  {% else %}
+    <details><summary><strong>Signaler une erreur</strong> <span class="muted">(position, nom, site fermé…)</span></summary>
+      <form method="post" action="/sites/{{ site.id }}/report">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Que faut-il corriger ? <textarea name="message" required minlength="5" maxlength="1000" rows="3" placeholder="Ex. : le site est 2 km plus au nord, près du parking de…"></textarea></label>
+        <button class="small">Envoyer</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+{% endif %}
 
 {# --- Favoris du club --- #}
 {% if user.club_id %}

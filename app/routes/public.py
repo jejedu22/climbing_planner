@@ -2,7 +2,7 @@
 import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import audit
@@ -20,7 +20,9 @@ by_email = Throttle(limit=2, window=24 * 3600)  # 2 demandes / jour / adresse
 
 
 def landing(request: Request, db: Session):
-    sites = db.scalar(select(func.count()).select_from(Site).where(Site.outdoor.is_(True))) or 0
+    sites = db.scalar(select(func.count()).select_from(Site).where(
+        Site.outdoor.is_(True), or_(Site.hidden.is_(False), Site.hidden.is_(None)),
+        or_(Site.is_public.is_(True), Site.is_public.is_(None)))) or 0
     return render(request, "landing.html", sites=sites)
 
 

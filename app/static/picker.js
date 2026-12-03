@@ -25,7 +25,7 @@
   // Au clic dans le champ vide : les favoris du club d'abord
   input.addEventListener('focus', function () {
     if (input.value.trim().length >= 2) return;
-    fetch('/api/sites?fav=1&limit=15', { credentials: 'same-origin' })
+    fetch('/api/sites?fav=1&outdoor=0&limit=15', { credentials: 'same-origin' })
       .then(function (r) { return r.json(); }).then(function (d) { show(d, ''); });
   });
 
@@ -34,7 +34,7 @@
     var q = input.value.trim();
     if (q.length < 2) { results.textContent = ''; return; }
     timer = setTimeout(function () {
-      fetch('/api/sites?limit=15&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+      fetch('/api/sites?outdoor=0&limit=15&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (data) { show(data, 'Aucun résultat'); });
     }, 250);

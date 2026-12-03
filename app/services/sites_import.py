@@ -107,8 +107,12 @@ def upsert_sites(db: Session, elements: list[dict]) -> int:
         if site is None:
             db.add(Site(**data, updated_at=now))
         else:
+            # Les champs corrigés à la main (verrouillés) ne sont plus écrasés par OpenStreetMap ;
+            # un site masqué ou fusionné le reste.
+            locked = site.locked_fields
             for key, value in data.items():
-                setattr(site, key, value)
+                if key != "osm_id" and key not in locked:
+                    setattr(site, key, value)
             site.updated_at = now
     db.commit()
     return len(seen)

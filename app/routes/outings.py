@@ -42,7 +42,7 @@ def _parse(db: Session, user: User, club_id: str, site_id: str, title: str, day:
         return None, "Certains champs sont invalides."
     if club is None:
         return None, "Choisissez un club."
-    if site is None:
+    if site is None or not site.usable_by_club(club.id):
         return None, "Choisissez un site d'escalade."
     if not title.strip():
         return None, "Le titre est obligatoire."

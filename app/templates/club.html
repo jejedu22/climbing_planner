@@ -20,6 +20,7 @@
   <a href="/admin/users">Membres<span>Comptes, rôles, import et export</span></a>
   <a href="/admin/signup-links">Liens d'inscription<span>Partager un lien pour rejoindre le club</span></a>
   <a href="/admin/memberships">Adhésions{% if todo and todo.expired %}<span>{{ todo.expired }} expirée(s) à relancer</span>{% else %}<span>Synchronisation HelloAsso</span>{% endif %}</a>
+  <a href="/sites?mine=1&outdoor=0">Sites du club<span>Salles, gymnases et sites ajoutés par le club</span></a>
   <a href="/admin/club-location">Localisation du club<span>{{ user.club.home_label or 'Centre de la carte des sites' if user.club and user.club.has_home else 'À définir : centre de la carte des sites' }}</span></a>
   <a href="/admin/integrations">Intégrations<span>Mailjet, HelloAsso</span></a>
   <a href="/admin/logs">Journal<span>Connexions et actions sensibles</span></a>
@@ -31,6 +32,7 @@
 <div class="hub">
   <a href="/admin/requests">Demandes de clubs<span>{{ pending_requests ~ ' en attente' if pending_requests else 'Aucune demande en attente' }}</span></a>
   <a href="/admin/clubs">Clubs<span>Créer, supprimer</span></a>
+  <a href="/admin/sites/quality">Qualité des sites<span>Doublons, sites sans nom, signalements, sites des clubs</span></a>
   <a href="/admin/sites">Import des sites<span>OpenStreetMap</span></a>
 </div>
 {% endif %}
