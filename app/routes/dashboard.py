@@ -74,7 +74,7 @@ def home(request: Request, week: str = "", user: User | None = Depends(current_u
         .order_by(Outing.day, Outing.meeting_time).limit(10))).unique().all()
 
     every = {o.id: o for o in [*week_outings, *upcoming]}
-    forecasts = {oid: weather.forecast_for_day(o.site.lat, o.site.lon, o.day)
+    forecasts = {oid: weather.forecast_for_outing(o)
                  for oid, o in every.items() if t - timedelta(days=3) <= o.day <= t + timedelta(days=15)}
     mine = {p.outing_id: p for p in db.scalars(select(Participation).where(
         Participation.user_id == user.id, Participation.outing_id.in_(list(every) or [0])))}

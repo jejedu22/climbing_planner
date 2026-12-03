@@ -18,12 +18,16 @@
   <h1>{{ outing.title }}</h1>
   <dl class="facts">
     <dt>Date</dt><dd>{{ outing.day | fr_date }}{% if outing.meeting_time %} · rendez-vous {{ outing.meeting_time | fr_time }}{% endif %}</dd>
-    <dt>Site</dt><dd>{{ outing.site.display_name }} · <a href="https://www.openstreetmap.org/{{ outing.site.osm_id }}" rel="noopener noreferrer" target="_blank">carte</a></dd>
+    {% if outing.is_event %}<dt>Type</dt><dd>{{ outing.category_label }}</dd>{% endif %}
+    {% if outing.site %}<dt>Site</dt><dd>{{ outing.site.display_name }}{% if not outing.site.is_local %} · <a href="https://www.openstreetmap.org/{{ outing.site.osm_id }}" rel="noopener noreferrer" target="_blank">carte</a>{% endif %}</dd>{% endif %}
+    {% if outing.location %}<dt>Lieu</dt><dd>{{ outing.location }}</dd>{% endif %}
+    {% if outing.link_url %}<dt>Lien</dt><dd><a href="{{ outing.link_url }}" rel="noopener noreferrer" target="_blank">{{ outing.link_label or outing.link_url }}</a></dd>{% endif %}
     {% if outing.meeting_point %}<dt>Rendez-vous</dt><dd>{{ outing.meeting_point }}</dd>{% endif %}
     {% if forecast %}<dt>Météo</dt><dd><span class="verdict {{ forecast.verdict }}">{{ forecast.verdict_text }}</span> · {{ forecast.tmax | round | int }}° / {{ forecast.tmin | round | int }}°<br>{{ eve_line(forecast) }}</dd>{% endif %}
     {% if places is not none %}<dt>Places</dt><dd>{{ places }} restante(s)</dd>{% endif %}
   </dl>
   {% if outing.description %}<p style="white-space: pre-wrap">{{ outing.description }}</p>{% endif %}
+  {% if outing.image %}<p><img src="/sortie/{{ token }}/image" alt="Image : {{ outing.title }}" class="event-image"></p>{% endif %}
   {% if places == 0 %}
     <p class="verdict bad">La sortie est complète.</p>
   {% else %}
@@ -37,7 +41,7 @@
     </div>
     <label>Email <small class="muted">(pour la confirmation et les changements)</small> <input type="email" name="email" required value="{{ f.email or '' }}" autocomplete="email"></label>
     <label>Téléphone <small class="muted">(facultatif, pour les organisateurs)</small> <input type="tel" name="phone" maxlength="32" value="{{ f.phone or '' }}" autocomplete="tel"></label>
-    {{ gear_fields(gear_items, f.gear or [], f.gear_note or '', guest=true) }}
+    {% if not outing.is_event %}{{ gear_fields(gear_items, f.gear or [], f.gear_note or '', guest=true) }}{% endif %}
     <label class="inline"><input type="checkbox" name="consent" value="1" required> J'accepte que mes coordonnées soient transmises aux organisateurs de la sortie.</label>
     <p><button>M'inscrire</button></p>
   </form>

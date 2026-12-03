@@ -9,3 +9,4 @@ bcrypt==5.0.0
 httpx==0.28.1
 tzdata==2026.6
 cryptography==50.0.2
+pillow==13.0.0

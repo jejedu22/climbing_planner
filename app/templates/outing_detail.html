@@ -9,12 +9,17 @@
 <div class="card">
   <p>📅 <strong>{{ outing.day | fr_date }}</strong>{% if outing.meeting_time %} · RDV {{ outing.meeting_time | fr_time }}{% endif %}</p>
   {% if outing.meeting_point %}<p>🚗 RDV : {{ outing.meeting_point }}</p>{% endif %}
-  <p>📍 <a href="/sites/{{ outing.site.id }}">{{ outing.site.display_name }}</a>
-    {% for t in outing.site.type_labels %}<span class="tag">{{ t }}</span>{% endfor %}</p>
+  {% if outing.is_event %}<p><span class="badge event">{{ outing.category_label }}</span></p>{% endif %}
+  {% if outing.site %}<p>📍 <a href="/sites/{{ outing.site.id }}">{{ outing.site.display_name }}</a>
+    {% for t in outing.site.type_labels %}<span class="tag">{{ t }}</span>{% endfor %}</p>{% endif %}
+  {% if outing.location %}<p>📍 {{ outing.location }}</p>{% endif %}
+  {% if outing.link_url %}<p>🔗 <a href="{{ outing.link_url }}" rel="noopener noreferrer" target="_blank">{{ outing.link_label or outing.link_url }}</a></p>{% endif %}
   {% if outing.description %}<p style="white-space:pre-wrap">{{ outing.description }}</p>{% endif %}
+  {% if outing.image %}<p><img src="/outings/{{ outing.id }}/image" alt="Image : {{ outing.title }}" class="event-image" width="{{ outing.image.width }}" height="{{ outing.image.height }}"></p>{% endif %}
   {% if outing.max_participants %}<p>Places : {{ groups.yes | length }} / {{ outing.max_participants }}</p>{% endif %}
 </div>
 
+{% if outing.site %}
 <h2>Météo sur place</h2>
 {% if forecast %}
   <div class="weather">
@@ -24,6 +29,7 @@
   <p class="verdict {{ forecast.verdict }}">{{ forecast.verdict_text }}</p>
 {% else %}
   <p class="muted">Pas encore de prévision pour cette date (disponible jusqu'à 16 jours à l'avance).</p>
+{% endif %}
 {% endif %}
 
 <h2>Participation</h2>
@@ -39,7 +45,7 @@
     <select name="seats" aria-label="Places proposées en voiture">
       {% for n in range(0, 7) %}<option value="{{ n }}" {{ 'selected' if mine and mine.seats == n }}>{{ n }} place{{ 's' if n > 1 }}</option>{% endfor %}
     </select></label>
-  {{ gear_fields(gear_items, mine.gear_items if mine else [], mine.gear_note if mine else '') }}
+  {% if not outing.is_event %}{{ gear_fields(gear_items, mine.gear_items if mine else [], mine.gear_note if mine else '') }}{% endif %}
 </form>
 {% endif %}
 {% if groups.yes %}<p class="muted">🚙 {{ seats }} place(s) de covoiturage proposée(s)</p>{% endif %}
@@ -89,7 +95,7 @@
 <div class="actions">
   <a class="btn" href="/outings/{{ outing.id }}/edit">Modifier</a>
   {% if ha_ready %}<a class="btn" href="/outings/{{ outing.id }}/payments">💶 Paiements HelloAsso</a>{% endif %}
-  <form method="post" action="/outings/{{ outing.id }}/cancel"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Rétablir' if outing.cancelled else 'Annuler la sortie' }}</button></form>
+  <form method="post" action="/outings/{{ outing.id }}/cancel"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Rétablir' if outing.cancelled else ('Annuler l\'événement' if outing.is_event else 'Annuler la sortie') }}</button></form>
   <form method="post" action="/outings/{{ outing.id }}/delete" onsubmit="return confirm('Supprimer définitivement cette sortie ?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Supprimer</button></form>
 </div>
 {% endif %}

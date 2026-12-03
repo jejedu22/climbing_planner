@@ -32,7 +32,7 @@
       <span class="chip-weather verdict {{ f.verdict }}"><span class="dot {{ f.verdict }}" aria-hidden="true"></span><span class="label">{{ f.label if f.verdict == 'ok' else f.verdict_text.split(':')[0] | truncate(16, true, '…') }} · {{ f.tmax | round | int }}°</span></span>
     {% endif %}
     {% for o in d.outings %}
-      <a class="chip{{ ' cancelled' if o.cancelled }}" href="/outings/{{ o.id }}" title="{{ o.title }}">{{ o.meeting_time | fr_time ~ ' · ' if o.meeting_time }}{{ o.site.display_name }}</a>
+      <a class="chip{{ ' cancelled' if o.cancelled }}{{ ' event' if o.is_event }}" href="/outings/{{ o.id }}" title="{{ o.title }}">{{ o.meeting_time | fr_time ~ ' · ' if o.meeting_time }}{{ o.title if o.is_event else o.site.display_name }}</a>
     {% endfor %}
     {% if d.outings %}<span class="has-outing" aria-label="{{ d.outings | length }} sortie(s)"></span>{% endif %}
   </div>
@@ -49,13 +49,14 @@
         <div>
           <div class="when">{{ o.day | fr_date }}{% if o.meeting_time %} · {{ o.meeting_time | fr_time }}{% endif %}</div>
           <h3><a href="/outings/{{ o.id }}">{{ o.title }}</a></h3>
-          <div class="muted">{{ o.site.display_name }}{% if o.meeting_point %} · {{ o.meeting_point }}{% endif %} ·
+          {% if o.is_event %}<span class="badge event">{{ o.category_label }}</span>{% endif %}
+          <div class="muted">{{ o.place_label }}{% if o.meeting_point %} · {{ o.meeting_point }}{% endif %} ·
             {{ st.yes }}{% if o.max_participants %} / {{ o.max_participants }}{% endif %} inscrit(s){% if st.guests %} dont {{ st.guests }} invité(s){% endif %}{% if st.seats %} · {{ st.seats }} place(s) en voiture{% endif %}
             {% if user.is_super %} · {{ o.club.name }}{% endif %}{% if user.is_admin and st.gear %} · <a href="/outings/{{ o.id }}#materiel">matériel : {{ st.gear }} demande(s)</a>{% endif %}</div>
           {{ eve_line(f) }}
         </div>
         {% if f %}<span class="badge {{ f.verdict }}">{{ f.verdict_text }}</span>
-        {% else %}<span class="badge neutral">Météo 16 jours avant</span>{% endif %}
+        {% elif o.site %}<span class="badge neutral">Météo 16 jours avant</span>{% endif %}
       </div>
       {% if can_reply[o.id] %}
       <form class="reply" method="post" action="/outings/{{ o.id }}/respond">
@@ -72,7 +73,7 @@
           </select></label>
         {% if not p %}<span class="verdict bad">Pas encore répondu</span>{% endif %}
         <a href="/outings/{{ o.id }}" style="margin-left: auto; font-weight: 700">Détails</a>
-        {{ gear_fields(gear_items, p.gear_items if p else [], p.gear_note if p else '') }}
+        {% if not o.is_event %}{{ gear_fields(gear_items, p.gear_items if p else [], p.gear_note if p else '') }}{% endif %}
       </form>
       {% endif %}
     </article>

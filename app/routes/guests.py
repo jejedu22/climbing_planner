@@ -105,7 +105,7 @@ def _public_ctx(db: Session, o: Outing, token: str) -> dict:
     places = None if not o.max_participants else max(0, o.max_participants - taken(db, o))
     from ..models import GEAR_ITEMS
     return dict(outing=o, token=token, places=places, gear_items=GEAR_ITEMS,
-                forecast=weather.forecast_for_day(o.site.lat, o.site.lon, o.day))
+                forecast=weather.forecast_for_outing(o))
 
 
 @router.get("/sortie/{token}")
@@ -194,3 +194,12 @@ def guest_cancel(token: str, request: Request, db: Session = Depends(get_db)):
     db.commit()
     audit("outing_guest.cancelled", request, club_id=outing.club_id, target=f"outing:{outing.id}")
     return render(request, "guest_cancel.html", done=True, outing=outing)
+
+
+@router.get("/sortie/{token}/image")
+def shared_image(token: str, db: Session = Depends(get_db)):
+    from .outings import image_response
+    o = _open_outing(db, token)
+    if o is None or o.image is None:
+        raise HTTPException(404)
+    return image_response(o.image)

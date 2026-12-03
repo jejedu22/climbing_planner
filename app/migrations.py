@@ -34,6 +34,16 @@ COLUMNS = [
     ("participations", "gear_note", "VARCHAR(200)"),
     ("outing_guests", "gear", "VARCHAR(200)"),
     ("outing_guests", "gear_note", "VARCHAR(200)"),
+    ("outings", "kind", "VARCHAR(10)"),
+    ("outings", "category", "VARCHAR(20)"),
+    ("outings", "location", "VARCHAR(200)"),
+    ("outings", "link_url", "VARCHAR(500)"),
+    ("outings", "link_label", "VARCHAR(120)"),
+]
+
+# Contraintes assouplies (PostgreSQL seulement : SQLite ne sait pas modifier une colonne)
+POSTGRES_ALTERS = [
+    "ALTER TABLE outings ALTER COLUMN site_id DROP NOT NULL",   # un événement peut ne pas avoir de site
 ]
 
 # Index des colonnes ajoutées (create_all ne crée pas les index d'une table existante)
@@ -45,6 +55,7 @@ INDEXES = [
 DEFAULTS = [
     ("sites", "is_public", "TRUE"),
     ("sites", "hidden", "FALSE"),
+    ("outings", "kind", "'outing'"),
 ]
 
 
@@ -62,6 +73,9 @@ def upgrade_schema(engine: Engine) -> None:
         for table, column, value in DEFAULTS:
             if table in insp.get_table_names() and f"{table}.{column}" in added:
                 conn.execute(text(f"UPDATE {table} SET {column} = {value} WHERE {column} IS NULL"))
+        if engine.dialect.name == "postgresql" and "outings" in insp.get_table_names():
+            for statement in POSTGRES_ALTERS:
+                conn.execute(text(statement))   # sans effet si déjà appliqué
     if added:
         log.warning("Schéma mis à niveau : colonnes ajoutées %s", ", ".join(added))
     backfill_names(engine)

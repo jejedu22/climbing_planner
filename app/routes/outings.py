@@ -1,14 +1,17 @@
 from datetime import date, time
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+import re
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from ..db import get_db
-from ..models import Club, ClubIntegration, Outing, OutingForm, OutingReminder, Participation, Site, User
+from ..models import (EVENT_CATEGORIES, Club, ClubIntegration, EventImage, Outing, OutingForm, OutingReminder,
+                      Participation, Site, User, utcnow)
 from ..security import admin_required, can_access_club, login_required
-from ..services import memberships, notifications, weather
+from ..services import images, memberships, notifications, weather
 from ..services.helloasso import FORM_TYPES, SLUG_RE, HelloAssoError, Item
 from ..web import flash, render
 from .dashboard import today
@@ -28,9 +31,14 @@ def get_outing(db: Session, user: User, outing_id: int) -> Outing:
     return outing
 
 
+LINK_RE = re.compile(r"^https?://[^\s<>\"']+$")
+
+
 def _parse(db: Session, user: User, club_id: str, site_id: str, title: str, day: str,
-           meeting_time: str, meeting_point: str, description: str, max_participants: str):
+           meeting_time: str, meeting_point: str, description: str, max_participants: str,
+           kind: str = "outing", category: str = "", location: str = "", link_url: str = "", link_label: str = ""):
     """Valide le formulaire. Retourne (valeurs, erreur)."""
+    kind = kind if kind in ("outing", "event") else "outing"
     try:
         cid = int(club_id) if user.is_super else user.club_id
         club = db.get(Club, cid) if cid else None
@@ -42,15 +50,55 @@ def _parse(db: Session, user: User, club_id: str, site_id: str, title: str, day:
         return None, "Certains champs sont invalides."
     if club is None:
         return None, "Choisissez un club."
-    if site is None or not site.usable_by_club(club.id):
+    if site is not None and not site.usable_by_club(club.id):
+        site = None
+    if kind == "outing" and site is None:
         return None, "Choisissez un site d'escalade."
+    if kind == "event" and category not in EVENT_CATEGORIES:
+        return None, "Choisissez le type d'événement."
     if not title.strip():
         return None, "Le titre est obligatoire."
     if maxp is not None and not 1 <= maxp <= 500:
         return None, "Nombre de participants invalide."
-    return dict(club_id=club.id, site_id=site.id, title=title.strip()[:160], day=d, meeting_time=t,
+    link_url, link_label = link_url.strip(), " ".join(link_label.split())
+    if link_url and (len(link_url) > 500 or not LINK_RE.match(link_url)):
+        return None, "Lien invalide : il doit commencer par http:// ou https://."
+    if len(link_label) > 120 or len(" ".join(location.split())) > 200:
+        return None, "Libellé du lien ou lieu trop long."
+    return dict(club_id=club.id, site_id=site.id if site else None, title=title.strip()[:160], day=d, meeting_time=t,
                 meeting_point=meeting_point.strip()[:255] or None,
-                description=description.strip()[:5000] or None, max_participants=maxp), None
+                description=description.strip()[:5000] or None, max_participants=maxp,
+                kind=kind, category=category if kind == "event" else None,
+                location=" ".join(location.split()) or None, link_url=link_url or None,
+                link_label=(link_label or None) if link_url else None), None
+
+
+def _save_image(db: Session, outing: Outing, upload: UploadFile | None, remove: bool) -> str | None:
+    """Enregistre ou retire l'image. Retourne un message d'erreur, ou None."""
+    if remove and outing.image is not None:
+        db.delete(outing.image)
+    if upload is None or not upload.filename:
+        return None
+    try:
+        data, w, h = images.process(upload.file.read(images.MAX_BYTES + 1))
+    except images.ImageError as exc:
+        return str(exc)
+    if outing.image is None:
+        outing.image = EventImage(outing_id=outing.id, data=data, width=w, height=h, mime="image/jpeg")
+    else:
+        outing.image.data, outing.image.width, outing.image.height = data, w, h
+        outing.image.updated_at = utcnow()
+    return None
+
+
+def _form_ctx() -> dict:
+    return {"categories": EVENT_CATEGORIES}
+
+
+def image_response(img: EventImage) -> Response:
+    return Response(img.data, media_type=img.mime, headers={
+        "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'", "Content-Disposition": "inline"})
 
 
 @router.get("/outings")
@@ -75,29 +123,37 @@ def outing_new(request: Request, site: int | None = None,
                user: User = Depends(admin_required), db: Session = Depends(get_db)):
     clubs = db.scalars(select(Club).order_by(Club.name)).all() if user.is_super else []
     return render(request, "outing_form.html", outing=None, clubs=clubs,
-                  site=db.get(Site, site) if site else None)
+                  site=db.get(Site, site) if site else None, **_form_ctx())
 
 
 @router.post("/outings/new")
 def outing_create(request: Request, background: BackgroundTasks, club_id: str = Form(""), site_id: str = Form(""),
                   title: str = Form(""), day: str = Form(""), meeting_time: str = Form(""),
                   meeting_point: str = Form(""), description: str = Form(""),
-                  max_participants: str = Form(""),
+                  max_participants: str = Form(""), kind: str = Form("outing"), category: str = Form(""), location: str = Form(""),
+                  link_url: str = Form(""), link_label: str = Form(""), image: UploadFile | None = File(None),
+                  remove_image: str = Form(""), 
                   user: User = Depends(admin_required), db: Session = Depends(get_db)):
     values, error = _parse(db, user, club_id, site_id, title, day, meeting_time,
-                           meeting_point, description, max_participants)
+                           meeting_point, description, max_participants, kind, category, location, link_url, link_label)
     if error:
         clubs = db.scalars(select(Club).order_by(Club.name)).all() if user.is_super else []
         site = db.get(Site, int(site_id)) if site_id.isdigit() else None
         return render(request, "outing_form.html", 400, outing=None, clubs=clubs, site=site,
                       error=error, form=dict(club_id=club_id, title=title, day=day,
                       meeting_time=meeting_time, meeting_point=meeting_point,
-                      description=description, max_participants=max_participants))
+                      description=description, max_participants=max_participants, kind=kind, category=category,
+                      location=location, link_url=link_url, link_label=link_label), **_form_ctx())
     outing = Outing(**values, created_by=user.id)
     db.add(outing)
+    db.flush()
+    image_error = _save_image(db, outing, image, False)
     db.commit()
+    if image_error:
+        flash(request, f"{'Événement' if outing.is_event else 'Sortie'} créé(e), mais l'image a été refusée : {image_error}", "error")
     background.add_task(notifications.outing_created, outing.id, user.id)
-    flash(request, "Sortie créée.", "ok")
+    if not image_error:
+        flash(request, "Événement créé." if outing.is_event else "Sortie créée.", "ok")
     return RedirectResponse(f"/outings/{outing.id}", status_code=303)
 
 
@@ -126,13 +182,13 @@ def outing_detail(outing_id: int, request: Request, user: User = Depends(login_r
     gear_needs = gear_svc.summary(
         [_GearView(p.user.name + (" (peut-être)" if p.status == "maybe" else ""), p.gear_items, p.gear_note)
          for p in parts if p.status in ("yes", "maybe")]
-        + [_GearView(g.name + " (invité)", g.gear_items, g.gear_note) for g in outing.guests]) if can_edit else None
+        + [_GearView(g.name + " (invité)", g.gear_items, g.gear_note) for g in outing.guests]) if can_edit and not outing.is_event else None
     return render(request, "outing_detail.html", outing=outing, groups=groups, mine=mine,
                   gear_items=GEAR_ITEMS, gear_needs=gear_needs,
                   guests=outing.guests, share=share_url(request, raw) if raw else None,
                   share_open=not outing.cancelled and outing.day >= today(),
                   statuses=STATUSES, seats=sum(p.seats for p in groups["yes"]),
-                  forecast=weather.forecast_for_day(outing.site.lat, outing.site.lon, outing.day),
+                  forecast=weather.forecast_for_outing(outing),
                   can_edit=can_edit,
                   ha_ready=bool((i := db.get(ClubIntegration, outing.club_id)) and i.helloasso_ready))
 
@@ -184,32 +240,39 @@ def outing_edit(outing_id: int, request: Request, user: User = Depends(login_req
                 db: Session = Depends(get_db)):
     outing = _editable(db, user, outing_id)
     clubs = db.scalars(select(Club).order_by(Club.name)).all() if user.is_super else []
-    return render(request, "outing_form.html", outing=outing, clubs=clubs, site=outing.site)
+    return render(request, "outing_form.html", outing=outing, clubs=clubs, site=outing.site, **_form_ctx())
 
 
 @router.post("/outings/{outing_id}/edit")
 def outing_update(outing_id: int, request: Request, background: BackgroundTasks, club_id: str = Form(""),
                   site_id: str = Form(""), title: str = Form(""), day: str = Form(""),
                   meeting_time: str = Form(""), meeting_point: str = Form(""),
-                  description: str = Form(""), max_participants: str = Form(""),
+                  description: str = Form(""), max_participants: str = Form(""), kind: str = Form("outing"), category: str = Form(""), location: str = Form(""),
+                  link_url: str = Form(""), link_label: str = Form(""), image: UploadFile | None = File(None),
+                  remove_image: str = Form(""), 
                   user: User = Depends(login_required), db: Session = Depends(get_db)):
     outing = _editable(db, user, outing_id)
     values, error = _parse(db, user, club_id or str(outing.club_id), site_id, title, day,
-                           meeting_time, meeting_point, description, max_participants)
+                           meeting_time, meeting_point, description, max_participants,
+                           kind, category, location, link_url, link_label)
     if error:
         clubs = db.scalars(select(Club).order_by(Club.name)).all() if user.is_super else []
         return render(request, "outing_form.html", 400, outing=outing, clubs=clubs,
-                      site=outing.site, error=error)
-    before = (outing.day, outing.meeting_time, outing.site_id, outing.meeting_point)
+                      site=outing.site, error=error, **_form_ctx())
+    before = (outing.day, outing.meeting_time, outing.site_id, outing.meeting_point, outing.location)
     for key, value in values.items():
         setattr(outing, key, value)
     changes = [label for label, old, new in (
         ("date", before[0], outing.day), ("heure", before[1], outing.meeting_time),
-        ("site", before[2], outing.site_id), ("lieu de rendez-vous", before[3], outing.meeting_point)) if old != new]
+        ("site", before[2], outing.site_id), ("lieu de rendez-vous", before[3], outing.meeting_point),
+        ("lieu", before[4], outing.location)) if old != new]
+    image_error = _save_image(db, outing, image, remove_image == "1")
     db.commit()
+    if image_error:
+        flash(request, f"Image refusée : {image_error}", "error")
     if changes:
         background.add_task(notifications.outing_changed, outing.id, user.id, changes)
-    flash(request, "Sortie modifiée.", "ok")
+    flash(request, "Événement modifié." if outing.is_event else "Sortie modifiée.", "ok")
     return RedirectResponse(f"/outings/{outing.id}", status_code=303)
 
 
@@ -322,3 +385,11 @@ def outing_payments_unlink(outing_id: int, request: Request, user: User = Depend
         db.commit()
     flash(request, "Formulaire délié.", "ok")
     return RedirectResponse(f"/outings/{outing.id}/payments", status_code=303)
+
+
+@router.get("/outings/{outing_id}/image")
+def outing_image(outing_id: int, user: User = Depends(login_required), db: Session = Depends(get_db)):
+    outing = get_outing(db, user, outing_id)
+    if outing.image is None:
+        raise HTTPException(404)
+    return image_response(outing.image)
