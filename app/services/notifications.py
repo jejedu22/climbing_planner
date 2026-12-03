@@ -37,7 +37,11 @@ def _outing(db: Session, outing_id: int) -> Outing | None:
 
 def _details(o: Outing) -> list[str]:
     when = fr_date(o.day) + (f" à {fr_time(o.meeting_time)}" if o.meeting_time else "")
-    lines = [f"Quand : {when}", f"Où : {o.site.display_name}"]
+    lines = [f"Quand : {when}", f"Où : {o.place_label}"]
+    if o.is_event:
+        lines.insert(0, f"Type : {o.category_label}")
+    if o.link_url:
+        lines.append(f"Lien : {o.link_label + ' — ' if o.link_label else ''}{o.link_url}")
     if o.meeting_point:
         lines.append(f"Rendez-vous : {o.meeting_point}")
     return lines
@@ -84,8 +88,9 @@ def outing_created(outing_id: int, actor_id: int | None) -> None:
         o = _outing(db, outing_id)
         if o is None or o.cancelled:
             return
-        mails = _mails(_club_members(db, o.club_id, actor_id), o, f"Nouvelle sortie : {o.title}",
-                       f"Une nouvelle sortie est proposée : {o.title}.",
+        what = "Nouvel événement" if o.is_event else "Nouvelle sortie"
+        mails = _mails(_club_members(db, o.club_id, actor_id), o, f"{what} : {o.title}",
+                       f"{'Un nouvel événement est annoncé' if o.is_event else 'Une nouvelle sortie est proposée'} : {o.title}.",
                        [f"Places : {o.max_participants}"] if o.max_participants else None)
         club_id = o.club_id
     mailer.send_for_club(club_id, mails)
@@ -145,7 +150,7 @@ def send_reminders() -> int:
                 continue
             db.add(OutingReminder(outing_id=o.id))   # marqué d'abord : jamais de doublon
             db.commit()
-            f = weather.forecast_for_day(o.site.lat, o.site.lon, o.day)
+            f = weather.forecast_for_outing(o)
             extra = [f"Météo prévue : {f['label']}, {round(f['tmin'])}° / {round(f['tmax'])}° — {f['verdict_text']}"] if f else None
             if f and f.get("eve"):
                 e = f["eve"]

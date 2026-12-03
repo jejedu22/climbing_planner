@@ -306,3 +306,8 @@ fieldset.plain label.inline { margin-right: 1rem; }
 .gear-items { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin-top: .4rem; }
 .gear-note { margin: .5rem 0 0; font-weight: 600; }
 .gear-list { margin: .4rem 0 0; padding-left: 1.1rem; }
+.badge.event { background: var(--accent-soft); color: var(--accent-text); }
+.chip.event { background: var(--surface-2); color: var(--accent-text); border: 1px dashed var(--accent); }
+.event-image { display: block; max-width: 100%; max-height: 520px; width: auto; height: auto; object-fit: contain; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.event-thumb { max-width: 220px; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+[hidden] { display: none !important; }

@@ -7,7 +7,8 @@ from sqlalchemy import (
     Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, Time,
     UniqueConstraint, Index,
 )
-from sqlalchemy import event
+from sqlalchemy import LargeBinary, event
+from sqlalchemy.orm import deferred
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -97,6 +98,18 @@ def _sync_display_name(mapper, connection, user: User) -> None:
         user.name = f"{user.first_name or ''} {user.last_name or ''}".strip()
     elif user.name:
         user.first_name, user.last_name = split_name(user.name)
+
+
+# Types d'événements (hors sorties d'escalade)
+EVENT_CATEGORIES = {
+    "ag": "Assemblée générale",
+    "meeting": "Réunion",
+    "interclub": "Rencontre inter-clubs",
+    "competition": "Compétition",
+    "social": "Soirée / convivialité",
+    "training": "Formation",
+    "other": "Autre événement",
+}
 
 
 # Matériel que le club peut prêter pour une sortie
@@ -191,8 +204,13 @@ class Outing(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     club_id: Mapped[int] = mapped_column(ForeignKey("clubs.id"), index=True)
-    site_id: Mapped[int] = mapped_column(ForeignKey("sites.id"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"), nullable=True)   # facultatif pour un événement
     title: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str | None] = mapped_column(String(10), default="outing", nullable=True)   # outing | event
+    category: Mapped[str | None] = mapped_column(String(20), nullable=True)   # pour un événement (EVENT_CATEGORIES)
+    location: Mapped[str | None] = mapped_column(String(200), nullable=True)  # lieu libre d'un événement
+    link_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    link_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
     day: Mapped[date] = mapped_column(Date, index=True)
     meeting_time: Mapped[time | None] = mapped_column(Time, nullable=True)
     meeting_point: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -203,7 +221,23 @@ class Outing(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     club: Mapped[Club] = relationship(back_populates="outings")
-    site: Mapped[Site] = relationship()
+    site: Mapped[Site | None] = relationship()
+    image: Mapped["EventImage | None"] = relationship(cascade="all, delete-orphan", uselist=False)
+
+    @property
+    def is_event(self) -> bool:
+        return self.kind == "event"
+
+    @property
+    def category_label(self) -> str:
+        return EVENT_CATEGORIES.get(self.category or "", "Événement") if self.is_event else "Sortie"
+
+    @property
+    def place_label(self) -> str:
+        """Où : le site d'escalade, sinon le lieu libre d'un événement."""
+        if self.site is not None:
+            return self.site.display_name + (f" · {self.location}" if self.location else "")
+        return self.location or "Lieu à préciser"
     participations: Mapped[list[Participation]] = relationship(
         back_populates="outing", cascade="all, delete-orphan"
     )
@@ -476,3 +510,17 @@ class SiteReport(Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     site: Mapped[Site] = relationship()
+
+
+
+class EventImage(Base):
+    """Image d'une sortie ou d'un événement, réencodée (JPEG, sans métadonnées) et stockée en base."""
+
+    __tablename__ = "event_images"
+
+    outing_id: Mapped[int] = mapped_column(ForeignKey("outings.id"), primary_key=True)
+    mime: Mapped[str] = mapped_column(String(30), default="image/jpeg")
+    data: Mapped[bytes] = deferred(mapped_column(LargeBinary))   # chargé seulement quand on sert l'image
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

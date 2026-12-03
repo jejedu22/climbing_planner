@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Modifier' if outing else 'Nouvelle' }} sortie — Climbing Planner{% endblock %}
+{% block title %}{{ 'Modifier' if outing else 'Créer' }} une date — Climbing Planner{% endblock %}
 {% block content %}
 {% set f = form or {} %}
 {% set cur_club = (f.club_id if f.club_id is defined else (outing.club_id if outing else '')) | string %}
-<h1>{{ 'Modifier la sortie' if outing else 'Nouvelle sortie' }}</h1>
-<form method="post" class="card">
+{% set cur_kind = f.kind if f.kind is defined else (outing.kind if outing and outing.kind else 'outing') %}
+{% set cur_cat = f.category if f.category is defined else (outing.category if outing else '') %}
+<h1>{{ 'Modifier' if outing else 'Nouvelle date' }}{% if outing %} : {{ outing.title }}{% endif %}</h1>
+<form method="post" class="card" enctype="multipart/form-data" id="outing-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if user.is_super %}
   <label>Club
@@ -13,8 +15,19 @@
       {% for c in clubs %}<option value="{{ c.id }}" {{ 'selected' if cur_club == c.id | string }}>{{ c.name }}</option>{% endfor %}
     </select></label>
   {% endif %}
+  <fieldset class="plain">
+    <legend>Type</legend>
+    <label class="inline"><input type="radio" name="kind" value="outing" {{ 'checked' if cur_kind != 'event' }}> Sortie d'escalade</label>
+    <label class="inline"><input type="radio" name="kind" value="event" {{ 'checked' if cur_kind == 'event' }}> Autre événement (AG, rencontre, compétition…)</label>
+  </fieldset>
+  <label class="only-event">Type d'événement
+    <select name="category"><option value="">—</option>
+      {% for code, label in categories.items() %}<option value="{{ code }}" {{ 'selected' if cur_cat == code }}>{{ label }}</option>{% endfor %}
+    </select></label>
   <label>Titre <input name="title" required maxlength="160" value="{{ f.title if f.title is defined else (outing.title if outing else '') }}"></label>
-  <label>Site d'escalade
+  <label class="only-event">Lieu <small class="muted">(salle, adresse, ville…)</small>
+    <input name="location" maxlength="200" value="{{ f.location if f.location is defined else (outing.location or '' if outing else '') }}" placeholder="ex. Salle polyvalente, Dompierre-du-Chemin"></label>
+  <label>Site d'escalade <small class="muted only-event">(facultatif pour un événement)</small>
     <input type="search" id="site-search" placeholder="Rechercher un site par nom…" autocomplete="off">
     <ul id="site-results" class="list picker"></ul>
     <input type="hidden" name="site_id" id="site-id" value="{{ site.id if site else '' }}">
@@ -25,7 +38,20 @@
   <label>Lieu de rendez-vous <input name="meeting_point" maxlength="255" value="{{ f.meeting_point if f.meeting_point is defined else (outing.meeting_point or '' if outing else '') }}"></label>
   <label>Nombre de places (vide = illimité) <input type="number" name="max_participants" min="1" max="500" value="{{ f.max_participants if f.max_participants is defined else (outing.max_participants or '' if outing else '') }}"></label>
   <label>Description <textarea name="description" rows="5" maxlength="5000">{{ f.description if f.description is defined else (outing.description or '' if outing else '') }}</textarea></label>
-  <button>Enregistrer</button>
+  <div class="two-cols">
+    <label>Lien <small class="muted">(facultatif : programme, inscription…)</small>
+      <input type="url" name="link_url" maxlength="500" placeholder="https://" value="{{ f.link_url if f.link_url is defined else (outing.link_url or '' if outing else '') }}"></label>
+    <label>Texte du lien <small class="muted">(facultatif)</small>
+      <input name="link_label" maxlength="120" placeholder="ex. Grimpathon de Dompierre-du-Chemin" value="{{ f.link_label if f.link_label is defined else (outing.link_label or '' if outing else '') }}"></label>
+  </div>
+  <label>Image <small class="muted">(facultatif : affiche, photo… JPEG, PNG, WebP ou GIF, 8 Mo maximum)</small>
+    <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+  {% if outing and outing.image %}
+    <p><img src="/outings/{{ outing.id }}/image" alt="Image actuelle" class="event-thumb"></p>
+    <label class="inline"><input type="checkbox" name="remove_image" value="1"> Retirer l'image actuelle</label>
+  {% endif %}
+  <p><button>Enregistrer</button></p>
 </form>
+<script src="/static/outing-form.js"></script>
 <script src="/static/picker.js"></script>
 {% endblock %}

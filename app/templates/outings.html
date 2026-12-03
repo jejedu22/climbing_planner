@@ -12,12 +12,12 @@
   {% for c in clubs %}<option value="{{ c.id }}" {{ 'selected' if club == c.id }}>{{ c.name }}</option>{% endfor %}</select></form>
 {% endif %}
 <table>
-  <tr><th>Date</th><th>Sortie</th><th>Site</th>{% if user.is_super %}<th>Club</th>{% endif %}<th>Inscrits</th></tr>
+  <tr><th>Date</th><th>Sortie</th><th>Lieu</th>{% if user.is_super %}<th>Club</th>{% endif %}<th>Inscrits</th></tr>
   {% for o in outings %}
   <tr class="{{ 'cancelled' if o.cancelled }}">
     <td>{{ o.day | fr_date(true) }}</td>
-    <td><a href="/outings/{{ o.id }}">{{ o.title }}</a>{% if o.cancelled %} <span class="tag">Annulée</span>{% endif %}</td>
-    <td>{{ o.site.display_name }}</td>
+    <td><a href="/outings/{{ o.id }}">{{ o.title }}</a>{% if o.is_event %} <span class="badge event">{{ o.category_label }}</span>{% endif %}{% if o.cancelled %} <span class="tag">Annulée</span>{% endif %}</td>
+    <td>{{ o.place_label }}</td>
     {% if user.is_super %}<td>{{ o.club.name }}</td>{% endif %}
     <td>{{ o.participations | selectattr('status','equalto','yes') | list | length }}{% if o.max_participants %} / {{ o.max_participants }}{% endif %}</td>
   </tr>

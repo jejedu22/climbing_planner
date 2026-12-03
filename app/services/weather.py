@@ -122,3 +122,9 @@ def get_forecast(lat: float, lon: float) -> list[dict] | None:
 def forecast_for_day(lat: float, lon: float, day: date) -> dict | None:
     days = get_forecast(lat, lon)
     return next((d for d in days or [] if d["date"] == day), None)
+
+
+def forecast_for_outing(outing) -> dict | None:
+    """Météo du jour de la sortie (None pour un événement sans site)."""
+    site = getattr(outing, "site", None)
+    return forecast_for_day(site.lat, site.lon, outing.day) if site is not None else None

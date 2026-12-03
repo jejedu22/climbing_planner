@@ -47,6 +47,13 @@ L'inscription à un club **n'est pas publique**. Un administrateur crée un lien
 
 Sécurité : jeton aléatoire de 192 bits, stocké haché (recherche) et chiffré (pour pouvoir recopier le lien), jamais journalisé ; lien révocable à tout moment ; limite d'utilisations appliquée par la base ; page `/rejoindre/…` non indexée et sans transmission du lien en *referer* ; CSRF, champ piège anti-robots et 5 inscriptions par heure et par IP. Un lien expiré, complet ou révoqué affiche simplement « Lien non valable ».
 
+## Sorties et autres événements
+
+À la création d'une date, on choisit **Sortie d'escalade** (site obligatoire, météo, matériel) ou **Autre événement** : assemblée générale, réunion, rencontre inter-clubs, compétition, soirée, formation… (liste `EVENT_CATEGORIES` dans `app/models.py`). Un événement a un **lieu** libre (salle, adresse) et un site d'escalade facultatif ; il apparaît avec son type dans l'agenda et la liste. Réponses, places, covoiturage, partage aux non-membres et notifications fonctionnent de la même façon.
+Pour les deux, on peut ajouter :
+- un **lien** avec son texte (ex. « Grimpathon de Dompierre-du-Chemin ») ;
+- une **image** (affiche, photo ; JPEG, PNG, WebP ou GIF, 8 Mo maximum). Elle est réencodée en JPEG (1600 px maximum) : ses métadonnées, dont la position GPS des photos de téléphone, sont supprimées et les fichiers piégés (SVG, fichiers déguisés) refusés. Elle est stockée en base (donc sauvegardée avec elle) et servie uniquement aux membres du club, ou aux personnes qui ont le lien de partage.
+
 ## Matériel prêté par le club
 
 En répondant à une sortie (agenda ou fiche de la sortie), chacun peut cocher **« J'ai besoin de matériel »** puis les articles voulus — baudrier, chaussons, casque, système d'assurage, dégaines, corde, crash-pad — avec une précision libre (pointure, taille). Les invités sans compte peuvent aussi l'indiquer.
