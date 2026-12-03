@@ -301,3 +301,8 @@ details.card > p { margin: .75rem 0 0; color: var(--muted); }
 fieldset.plain { border: 0; padding: 0; margin: .9rem 0 .3rem; }
 fieldset.plain legend { font-weight: 600; padding: 0; margin-bottom: .2rem; }
 fieldset.plain label.inline { margin-right: 1rem; }
+.gear { flex-basis: 100%; margin-top: .2rem; }
+.gear > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; gap: .4rem; }
+.gear-items { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin-top: .4rem; }
+.gear-note { margin: .5rem 0 0; font-weight: 600; }
+.gear-list { margin: .4rem 0 0; padding-left: 1.1rem; }

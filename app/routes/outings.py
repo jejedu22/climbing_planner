@@ -101,6 +101,11 @@ def outing_create(request: Request, background: BackgroundTasks, club_id: str = 
     return RedirectResponse(f"/outings/{outing.id}", status_code=303)
 
 
+class _GearView:
+    def __init__(self, name, items, note):
+        self.name, self.gear_items, self.gear_note = name, items, note
+
+
 @router.get("/outings/{outing_id}")
 def outing_detail(outing_id: int, request: Request, user: User = Depends(login_required),
                   db: Session = Depends(get_db)):
@@ -116,7 +121,14 @@ def outing_detail(outing_id: int, request: Request, user: User = Depends(login_r
     from ..services import crypto
     link = active_link(db, outing.id) if can_edit else None
     raw = crypto.decrypt(link.token_enc) if link else None
+    from ..services import gear as gear_svc
+    from ..models import GEAR_ITEMS
+    gear_needs = gear_svc.summary(
+        [_GearView(p.user.name + (" (peut-être)" if p.status == "maybe" else ""), p.gear_items, p.gear_note)
+         for p in parts if p.status in ("yes", "maybe")]
+        + [_GearView(g.name + " (invité)", g.gear_items, g.gear_note) for g in outing.guests]) if can_edit else None
     return render(request, "outing_detail.html", outing=outing, groups=groups, mine=mine,
+                  gear_items=GEAR_ITEMS, gear_needs=gear_needs,
                   guests=outing.guests, share=share_url(request, raw) if raw else None,
                   share_open=not outing.cancelled and outing.day >= today(),
                   statuses=STATUSES, seats=sum(p.seats for p in groups["yes"]),
@@ -127,7 +139,8 @@ def outing_detail(outing_id: int, request: Request, user: User = Depends(login_r
 
 @router.post("/outings/{outing_id}/respond")
 def outing_respond(outing_id: int, request: Request, status: str = Form(...),
-                   seats: int = Form(0), next: str = Form(""), user: User = Depends(login_required),
+                   seats: int = Form(0), next: str = Form(""), gear_form: str = Form(""),
+                   gear: list[str] = Form([]), gear_note: str = Form(""), user: User = Depends(login_required),
                    db: Session = Depends(get_db)):
     from .favorites import safe_next
     outing = get_outing(db, user, outing_id)
@@ -149,6 +162,11 @@ def outing_respond(outing_id: int, request: Request, status: str = Form(...),
         db.add(part)
     part.status = status
     part.seats = max(0, min(seats, 8)) if status == "yes" else 0
+    if status == "no":                       # ne vient pas : rien à emporter pour lui
+        part.gear = part.gear_note = None
+    elif gear_form:                          # formulaire avec la rubrique matériel (sinon on n'y touche pas)
+        from ..services import gear as gear_svc
+        part.gear, part.gear_note = gear_svc.clean(gear, gear_note)
     db.commit()
     flash(request, "Réponse enregistrée.", "ok")
     return RedirectResponse(back, status_code=303)

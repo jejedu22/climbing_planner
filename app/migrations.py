@@ -30,6 +30,10 @@ COLUMNS = [
     ("sites", "merged_into", "INTEGER"),
     ("sites", "locked", "VARCHAR(200)"),
     ("sites", "created_by", "INTEGER"),
+    ("participations", "gear", "VARCHAR(200)"),
+    ("participations", "gear_note", "VARCHAR(200)"),
+    ("outing_guests", "gear", "VARCHAR(200)"),
+    ("outing_guests", "gear_note", "VARCHAR(200)"),
 ]
 
 # Index des colonnes ajoutées (create_all ne crée pas les index d'une table existante)

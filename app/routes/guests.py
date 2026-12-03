@@ -103,7 +103,8 @@ def guest_remove(outing_id: int, guest_id: int, request: Request, user: User = D
 
 def _public_ctx(db: Session, o: Outing, token: str) -> dict:
     places = None if not o.max_participants else max(0, o.max_participants - taken(db, o))
-    return dict(outing=o, token=token, places=places,
+    from ..models import GEAR_ITEMS
+    return dict(outing=o, token=token, places=places, gear_items=GEAR_ITEMS,
                 forecast=weather.forecast_for_day(o.site.lat, o.site.lon, o.day))
 
 
@@ -132,11 +133,12 @@ def _confirm(outing_id: int, guest_id: int) -> None:
 @router.post("/sortie/{token}")
 def shared_register(token: str, request: Request, background: BackgroundTasks, first_name: str = Form(""),
                     last_name: str = Form(""), email: str = Form(""), phone: str = Form(""), consent: str = Form(""),
+                    gear: list[str] = Form([]), gear_note: str = Form(""),
                     website: str = Form(""), db: Session = Depends(get_db)):
     o = _open_outing(db, token)
     if o is None:
         return render(request, "outing_shared.html", 404, invalid=True)
-    form = dict(first_name=first_name, last_name=last_name, email=email, phone=phone)
+    form = dict(first_name=first_name, last_name=last_name, email=email, phone=phone, gear=gear, gear_note=gear_note)
     ip = request.client.host if request.client else "?"
 
     def fail(msg: str, code: int = 400):
@@ -162,8 +164,10 @@ def shared_register(token: str, request: Request, background: BackgroundTasks, f
     if o.max_participants and taken(db, o) >= o.max_participants:
         return fail("La sortie est complète.", 409)
     raw = secrets.token_urlsafe(24)
+    from ..services import gear as gear_svc
+    gear_codes, note = gear_svc.clean(gear, gear_note)
     guest = OutingGuest(outing_id=o.id, first_name=first, last_name=last, email=mail, phone=tel,
-                        cancel_hash=_hash(raw), cancel_enc=crypto.encrypt(raw))
+                        cancel_hash=_hash(raw), cancel_enc=crypto.encrypt(raw), gear=gear_codes, gear_note=note)
     db.add(guest)
     db.commit()
     by_ip.add(ip)

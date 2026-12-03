@@ -47,6 +47,11 @@ L'inscription à un club **n'est pas publique**. Un administrateur crée un lien
 
 Sécurité : jeton aléatoire de 192 bits, stocké haché (recherche) et chiffré (pour pouvoir recopier le lien), jamais journalisé ; lien révocable à tout moment ; limite d'utilisations appliquée par la base ; page `/rejoindre/…` non indexée et sans transmission du lien en *referer* ; CSRF, champ piège anti-robots et 5 inscriptions par heure et par IP. Un lien expiré, complet ou révoqué affiche simplement « Lien non valable ».
 
+## Matériel prêté par le club
+
+En répondant à une sortie (agenda ou fiche de la sortie), chacun peut cocher **« J'ai besoin de matériel »** puis les articles voulus — baudrier, chaussons, casque, système d'assurage, dégaines, corde, crash-pad — avec une précision libre (pointure, taille). Les invités sans compte peuvent aussi l'indiquer.
+Les administrateurs voient sur la sortie un récapitulatif **« Matériel à emporter »** (total par article et détail par personne, « peut-être » et invités signalés) et, dans l'agenda, le nombre de demandes. Répondre « Non » efface la demande. La liste des articles est dans `app/models.py` (`GEAR_ITEMS`).
+
 ## Partager une sortie avec des non-membres
 
 Sur la fiche d'une sortie, un administrateur du club crée un **lien de partage** (*Partager avec des non-membres*). Toute personne qui a le lien voit la sortie (date, site, rendez-vous, météo, places restantes, mais jamais les noms des participants) et s'y inscrit **sans compte** : prénom, nom, email, téléphone facultatif.
