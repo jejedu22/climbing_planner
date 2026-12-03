@@ -1,0 +1,13 @@
+{# Rubrique « J'ai besoin de matériel » : utilisée dans l'agenda, la fiche d'une sortie et la page des invités #}
+{% macro gear_fields(items, selected, note, open=false, guest=false) %}
+<details class="gear"{% if open or selected or note %} open{% endif %}>
+  <summary>J'ai besoin de matériel{% if selected %} <span class="tag">{{ selected | length }}</span>{% endif %}</summary>
+  {% if not guest %}<input type="hidden" name="gear_form" value="1">{% endif %}
+  <div class="gear-items">
+    {% for code, label in items.items() %}<label class="inline"><input type="checkbox" name="gear" value="{{ code }}" {{ 'checked' if code in selected }}> {{ label }}</label>{% endfor %}
+  </div>
+  <label class="gear-note">Précision <small class="muted">(pointure, taille…)</small>
+    <input name="gear_note" maxlength="200" value="{{ note or '' }}" placeholder="ex. chaussons 41, baudrier taille M"></label>
+  {% if not guest %}<p class="muted" style="margin: .3rem 0 0">Pris en compte quand vous répondez « Je viens » ou « Peut-être ».</p>{% endif %}
+</details>
+{% endmacro %}

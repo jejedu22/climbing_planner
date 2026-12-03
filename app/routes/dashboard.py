@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from ..config import settings
 from ..db import get_db
-from ..models import AuthToken, ClubIntegration, Outing, Participation, User, utcnow
+from ..models import GEAR_ITEMS, AuthToken, ClubIntegration, Outing, Participation, User, utcnow
 from ..security import RedirectTo, current_user_optional, login_required
 from ..services import memberships, weather
 from ..web import render
@@ -80,6 +80,8 @@ def home(request: Request, week: str = "", user: User | None = Depends(current_u
         Participation.user_id == user.id, Participation.outing_id.in_(list(every) or [0])))}
     stats = {o.id: {"yes": sum(1 for p in o.participations if p.status == "yes") + len(o.guests),
                     "guests": len(o.guests),
+                    "gear": sum(1 for p in o.participations if p.status in ("yes", "maybe") and p.gear)
+                            + sum(1 for g in o.guests if g.gear),
                     "seats": sum(p.seats for p in o.participations if p.status == "yes"),
                     "drivers": sum(1 for p in o.participations if p.status == "yes" and p.seats)} for o in upcoming}
     can_reply = {o.id: o.club_id == user.club_id for o in upcoming}
@@ -90,7 +92,8 @@ def home(request: Request, week: str = "", user: User | None = Depends(current_u
                   prev_week=(monday - timedelta(days=7)).isoformat(), next_week=(monday + timedelta(days=7)).isoformat(),
                   this_week=monday == t - timedelta(days=t.weekday()), week_param=monday.isoformat(),
                   upcoming=upcoming, forecasts=forecasts, mine=mine, stats=stats, can_reply=can_reply,
-                  pending=pending, next_outing=upcoming[0] if upcoming else None, todo=club_todo(db, user))
+                  pending=pending, next_outing=upcoming[0] if upcoming else None, todo=club_todo(db, user),
+                  gear_items=GEAR_ITEMS)
 
 
 @router.get("/club")

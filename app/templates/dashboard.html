@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Agenda — Climbing Planner{% endblock %}
 {% from "_weather.html" import eve_line %}
+{% from "_gear.html" import gear_fields %}
 {% block content %}
 <div class="page-head">
   <h1>{{ title }}</h1>
@@ -50,7 +51,7 @@
           <h3><a href="/outings/{{ o.id }}">{{ o.title }}</a></h3>
           <div class="muted">{{ o.site.display_name }}{% if o.meeting_point %} · {{ o.meeting_point }}{% endif %} ·
             {{ st.yes }}{% if o.max_participants %} / {{ o.max_participants }}{% endif %} inscrit(s){% if st.guests %} dont {{ st.guests }} invité(s){% endif %}{% if st.seats %} · {{ st.seats }} place(s) en voiture{% endif %}
-            {% if user.is_super %} · {{ o.club.name }}{% endif %}</div>
+            {% if user.is_super %} · {{ o.club.name }}{% endif %}{% if user.is_admin and st.gear %} · <a href="/outings/{{ o.id }}#materiel">matériel : {{ st.gear }} demande(s)</a>{% endif %}</div>
           {{ eve_line(f) }}
         </div>
         {% if f %}<span class="badge {{ f.verdict }}">{{ f.verdict_text }}</span>
@@ -71,6 +72,7 @@
           </select></label>
         {% if not p %}<span class="verdict bad">Pas encore répondu</span>{% endif %}
         <a href="/outings/{{ o.id }}" style="margin-left: auto; font-weight: 700">Détails</a>
+        {{ gear_fields(gear_items, p.gear_items if p else [], p.gear_note if p else '') }}
       </form>
       {% endif %}
     </article>

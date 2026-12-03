@@ -99,6 +99,18 @@ def _sync_display_name(mapper, connection, user: User) -> None:
         user.first_name, user.last_name = split_name(user.name)
 
 
+# Matériel que le club peut prêter pour une sortie
+GEAR_ITEMS = {
+    "harness": "Baudrier",
+    "shoes": "Chaussons",
+    "helmet": "Casque",
+    "belay": "Système d'assurage",
+    "quickdraws": "Dégaines",
+    "rope": "Corde",
+    "crashpad": "Crash-pad",
+}
+
+
 TYPE_LABELS = {
     "sport": "Couenne",
     "boulder": "Bloc",
@@ -210,7 +222,13 @@ class Participation(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     status: Mapped[str] = mapped_column(String(10))  # yes | maybe | no
     seats: Mapped[int] = mapped_column(Integer, default=0)  # places de covoiturage proposées
+    gear: Mapped[str | None] = mapped_column(String(200), nullable=True)       # matériel à prêter (codes)
+    gear_note: Mapped[str | None] = mapped_column(String(200), nullable=True)  # pointure, taille…
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    @property
+    def gear_items(self) -> list[str]:
+        return [g for g in (self.gear or "").split(",") if g in GEAR_ITEMS]
 
     outing: Mapped[Outing] = relationship(back_populates="participations")
     user: Mapped[User] = relationship()
@@ -425,7 +443,13 @@ class OutingGuest(Base):
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     cancel_hash: Mapped[str] = mapped_column(String(64), unique=True)   # lien personnel de désinscription
     cancel_enc: Mapped[str] = mapped_column(Text)
+    gear: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    gear_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    @property
+    def gear_items(self) -> list[str]:
+        return [g for g in (self.gear or "").split(",") if g in GEAR_ITEMS]
 
     outing: Mapped[Outing] = relationship(back_populates="guests")
 

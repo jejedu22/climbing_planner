@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_weather.html" import day_card %}
+{% from "_gear.html" import gear_fields %}
 {% block title %}{{ outing.title }} — Climbing Planner{% endblock %}
 {% block content %}
 <p><a href="/outings">← Sorties</a></p>
@@ -38,6 +39,7 @@
     <select name="seats" aria-label="Places proposées en voiture">
       {% for n in range(0, 7) %}<option value="{{ n }}" {{ 'selected' if mine and mine.seats == n }}>{{ n }} place{{ 's' if n > 1 }}</option>{% endfor %}
     </select></label>
+  {{ gear_fields(gear_items, mine.gear_items if mine else [], mine.gear_note if mine else '') }}
 </form>
 {% endif %}
 {% if groups.yes %}<p class="muted">🚙 {{ seats }} place(s) de covoiturage proposée(s)</p>{% endif %}
@@ -53,6 +55,16 @@
   <ul>{% for p in groups[key] %}<li>{{ p.user.name }}{% if p.seats %} · 🚙 {{ p.seats }}{% endif %}</li>{% endfor %}</ul></div>
 {% endfor %}
 </div>
+
+{% if gear_needs is not none %}
+<h2 id="materiel">Matériel à emporter</h2>
+<section class="card">
+  {% if gear_needs.count %}
+    <p style="margin-top: 0">{% for label, n in gear_needs.totals %}<span class="tag">{{ n }} × {{ label }}</span>{% endfor %}</p>
+    <ul class="gear-list">{% for r in gear_needs.rows %}<li><strong>{{ r.name }}</strong> : {{ r.labels | join(', ') or '—' }}{% if r.note %} <span class="muted">({{ r.note }})</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="muted" style="margin: 0">Personne n'a demandé de matériel pour l'instant.</p>{% endif %}
+</section>
+{% endif %}
 
 {% if can_edit %}
 <h2 id="partage">Partager avec des non-membres</h2>
