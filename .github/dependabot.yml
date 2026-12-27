@@ -1,0 +1,51 @@
+# Propose les mises à jour chaque lundi ; les bases de données ne changent pas de version majeure automatiquement.
+version: 2
+updates:
+- package-ecosystem: pip
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+  groups:
+    correctifs:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+- package-ecosystem: docker
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+  groups:
+    correctifs:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+- package-ecosystem: docker-compose
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+  groups:
+    correctifs:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+  ignore:
+  - dependency-name: mariadb
+    update-types:
+    - version-update:semver-major
+    - version-update:semver-minor
+  - dependency-name: mysql
+    update-types:
+    - version-update:semver-major
+    - version-update:semver-minor
+  - dependency-name: postgres
+    update-types:
+    - version-update:semver-major
