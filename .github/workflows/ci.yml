@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"    # = image Docker
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  docker:
+    name: Image Docker et démarrage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configuration factice
+        run: |
+          cat > .env <<'EOF'
+          APP_HOST=escalade.example.org
+          POSTGRES_PASSWORD=ci-password
+          SECRET_KEY=ci-0123456789abcdef0123456789abcdef0123456789abcdef
+          SUPERADMIN_EMAIL=admin@example.org
+          SUPERADMIN_PASSWORD=ci-Admin-password-123
+          EOF
+          docker network create proxy
+      - name: Construire et démarrer
+        run: docker compose up -d --build --wait --wait-timeout 600
+      - name: Vérifier que l'application répond
+        run: |
+          for url in http://app:8000/healthz; do
+            code=$(docker run --rm --network proxy curlimages/curl -s -o /dev/null -w '%{http_code}' \
+              --retry 30 --retry-delay 3 --retry-all-errors "$url") || true
+            echo "$url -> $code"
+            case "$code" in 2??|3??|4??) ;; *) exit 1 ;; esac
+          done
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose logs --tail 200
